@@ -115,6 +115,7 @@ async function main() {
 
   const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8'));
   Object.assign(cfg, {
+    chainId: 1337,
     aavePoolAddressesProvider: await addr(aave),
     multicall3: await addr(mc),
     dexes: [
@@ -342,6 +343,42 @@ async function main() {
   locked.kill('SIGTERM');
   await sleep(500);
   check('Hosted: portal locked without DASHBOARD_TOKEN', lockedStatus === 503);
+
+  // ---------- 5) FIRST START ON RAILWAY: setup page + contract deploys itself ----------
+  console.log('===== 5) FIRST START (setup page, auto-deploy) =====');
+  const runFor = async (extraEnv, port, until, maxMs = 20000) => {
+    const p = spawn('node', [path.join(ROOT, 'bot.js')], { env: { ...henv, PORT: String(port), ...extraEnv }, cwd: ROOT });
+    let out = '';
+    p.stdout.on('data', (d) => { out += d; });
+    p.stderr.on('data', (d) => { out += d; });
+    const t0 = Date.now();
+    while (Date.now() - t0 < maxMs && !(await until(() => out))) await sleep(500);
+    const alive = p.exitCode === null;
+    p.kill('SIGTERM');
+    await sleep(600);
+    return { out, alive };
+  };
+  // a) variables missing → setup page, stays alive (no restart loop), shows names but never values
+  let setupHealth = null; let setupPage = '';
+  const sm = await runFor({ PRIVATE_KEY: '' }, HPORT + 12, async () => {
+    try { setupHealth = await (await fetch(`http://127.0.0.1:${HPORT + 12}/health`)).json(); setupPage = await (await fetch(`http://127.0.0.1:${HPORT + 12}/`)).text(); } catch {}
+    return !!setupHealth;
+  });
+  check('Setup: missing variables give a setup page, not a crash loop', sm.alive && setupHealth?.ok === true && setupPage.includes('PRIVATE_KEY') && setupPage.includes('missing'));
+  check('Setup: page never shows variable values', !setupPage.includes(henv.RPC_URL) && !setupPage.includes(henv.DASHBOARD_TOKEN));
+  // b) no CONTRACT_ADDRESS and no volume → refuses to deploy, stays up
+  const nv = await runFor({ CONTRACT_ADDRESS: '', RAILWAY_VOLUME_MOUNT_PATH: '' }, HPORT + 13, async (o) => /Add a Railway volume/.test(o()));
+  check('Auto-deploy: refused without a volume', /Add a Railway volume/.test(nv.out) && nv.alive);
+  // c) no CONTRACT_ADDRESS with a volume → deploys, saves, then reuses on restart
+  fs.rmSync(volume, { recursive: true, force: true });
+  const ad = await runFor({ CONTRACT_ADDRESS: '' }, HPORT + 14, async (o) => /Mode: ALERT/.test(o()), 40000);
+  let savedC = null;
+  try { savedC = JSON.parse(fs.readFileSync(path.join(volume, 'contract.json'), 'utf8')); } catch {}
+  const deployedOwner = savedC ? await new ethers.Contract(savedC.address, ['function owner() view returns (address)'], provider).owner() : null;
+  check('Auto-deploy: contract deployed and saved on the volume', /FlashBot deployed at/.test(ad.out) && savedC && deployedOwner === botWallet.address);
+  check('Auto-deploy: bot starts with the new contract', /Mode: ALERT/.test(ad.out));
+  const re = await runFor({ CONTRACT_ADDRESS: '' }, HPORT + 15, async (o) => /Mode: ALERT/.test(o()), 40000);
+  check('Auto-deploy: restart reuses the saved contract', /Using FlashBot contract/.test(re.out) && !/FlashBot deployed at/.test(re.out));
   fs.rmSync(volume, { recursive: true, force: true });
 
   console.log('\n===== TRADES =====');

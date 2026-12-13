@@ -1,4 +1,5 @@
 {
+  "chainId": 8453,
   "botName": "FlashBot Base",
   "explorer": "https://basescan.org",
   "_note": "Base. VERIFY every address on basescan.org before trading. Needs its own .env.base, contract and gas ETH on Base.",

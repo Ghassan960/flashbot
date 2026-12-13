@@ -1,4 +1,5 @@
 {
+  "chainId": 42161,
   "botName": "FlashBot Arbitrum",
   "explorer": "https://arbiscan.io",
   "_note": "Arbitrum One. VERIFY every address on arbiscan.io before trading.",

@@ -306,6 +306,7 @@ function render(s) {
   $('sweepBtn').style.display = st.mode === 'trade' && ap.payoutAddress && !ro ? '' : 'none';
 
   const warns = [];
+  if (st.setupError) warns.push(`⚙️ Setup: ${st.setupError}`);
   if (st.lowGas) warns.push(`⛽ Gas wallet is low (${Number(st.ethBalance).toFixed(5)} ETH). Auto top-up uses profit when available. Otherwise send ETH to ${st.wallet}.`);
   if (r.breaker === 'paused') warns.push(`🛑 Circuit breaker: ${r.breakerReason}. Resumes ${new Date(r.resumesAt).toLocaleTimeString()}.`);
   if (st.mode === 'trade' && !ap.payoutAddress) warns.push('💸 No PAYOUT_ADDRESS set. Profit stays in the contract until you set one or run npm run withdraw.');

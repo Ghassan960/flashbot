@@ -20,6 +20,7 @@ const { Risk } = require('./src/risk');
 const { Notifier } = require('./src/notifier');
 const { startDashboard } = require('./src/dashboard');
 const { NicheTracker } = require('./src/niche');
+const { setupMode, resolveContract } = require('./src/setup');
 
 const TRADE = process.argv.includes('--trade') || process.env.MODE === 'trade';
 const ONCE = process.argv.includes('--once');
@@ -34,11 +35,16 @@ if (process.env.CONFIG_OVERRIDES) {
 cfg.dataDir = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || cfg.dataDir || 'data';
 if (process.env.TZ_NAME) process.env.TZ = process.env.TZ_NAME;
 
-const missing = ['PRIVATE_KEY', 'CONTRACT_ADDRESS'].filter((k) => !process.env[k]);
+// CONTRACT_ADDRESS is optional: without it the bot deploys its own contract on first start (src/setup.js).
+const missing = [];
 if (!process.env.RPC_URL && !process.env.WS_URL) missing.push('RPC_URL (or WS_URL)');
-if (missing.length) {
-  console.error(`Missing settings: ${missing.join(', ')}. Add them to .env (on your computer) or to the service's Variables (on Railway).`);
-  process.exit(1);
+if (!process.env.PRIVATE_KEY) missing.push('PRIVATE_KEY');
+else { try { new ethers.Wallet(process.env.PRIVATE_KEY); } catch { missing.push('PRIVATE_KEY (not a valid private key: 0x + 64 hex characters)'); } }
+const SETUP = missing.length > 0;
+if (SETUP) {
+  const notes = [];
+  if (process.env.PORT && !process.env.RAILWAY_VOLUME_MOUNT_PATH && !process.env.DATA_DIR) notes.push('No volume attached yet: add a Volume with mount path /data, so history and the contract address survive restarts.');
+  setupMode(missing, notes);
 }
 
 function makeProvider(status) {
@@ -61,6 +67,7 @@ function makeProvider(status) {
 }
 
 async function main() {
+  if (SETUP) return; // setup page is running; wait for variables
   const store = createStore(cfg.dataDir);
   const s = store.state;
   s.status.mode = TRADE ? 'trade' : 'alert';
@@ -86,8 +93,30 @@ async function main() {
 
   const provider = makeProvider(s.status);
   const wallet = new ethers.Wallet(process.env.PRIVATE_KEY, provider);
+  s.status.wallet = wallet.address;
+
+  // Find or deploy the contract. On failure (no ETH yet, wrong RPC…) keep the portal up and retry,
+  // instead of exiting and making the host restart the bot in a loop.
+  let contractAddress = null;
+  let justDeployed = false;
+  for (let attempt = 1; !contractAddress; attempt++) {
+    try {
+      ({ address: contractAddress, deployed: justDeployed } = await resolveContract({ cfg, provider, wallet, log: store.log,
+        ownerOf: (a) => new ethers.Contract(a, ABI.flashBot, provider).owner() }));
+      s.status.setupError = null;
+    } catch (e) {
+      const msg = e.shortMessage || e.message;
+      s.status.setupError = msg;
+      store.log(`SETUP: ${msg} (retrying in 2 min)`);
+      if (attempt === 1) notify.send(`⚙️ Setup needed: ${msg}`);
+      if (ONCE) throw e;
+      await new Promise((r) => setTimeout(r, 120e3));
+    }
+  }
+  if (justDeployed) notify.send(`📄 FlashBot contract deployed: ${contractAddress}`);
+
   const signer = new ethers.NonceManager(wallet); // tracks nonces locally so back-to-back transactions never clash
-  const bot = new ethers.Contract(process.env.CONTRACT_ADDRESS, ABI.flashBot, signer);
+  const bot = new ethers.Contract(contractAddress, ABI.flashBot, signer);
   const mc = new ethers.Contract(cfg.multicall3, ABI.multicall, provider);
 
   const owner = await bot.owner();
@@ -95,7 +124,7 @@ async function main() {
     throw new Error(`Wallet ${wallet.address} is not the contract owner (${owner}). Deploy the contract with this wallet.`);
   }
   const net = await provider.getNetwork();
-  Object.assign(s.status, { chainId: Number(net.chainId), wallet: wallet.address, contract: process.env.CONTRACT_ADDRESS });
+  Object.assign(s.status, { chainId: Number(net.chainId), wallet: wallet.address, contract: contractAddress });
   store.log(`Mode: ${TRADE ? 'TRADE — real transactions!' : 'ALERT only — no transactions'} | chain ${net.chainId} | wallet ${wallet.address}`);
 
   // payout settings from .env override config
@@ -118,7 +147,7 @@ async function main() {
   s.status.tokens = markets.tokens.size;
 
   // Niche finder: learns which markets FlashBot can actually win
-  const niche = new NicheTracker({ cfg, provider, markets, store, notify, wallet: wallet.address, botAddr: process.env.CONTRACT_ADDRESS });
+  const niche = new NicheTracker({ cfg, provider, markets, store, notify, wallet: wallet.address, botAddr: contractAddress });
   arb.niche = niche;
   await liq.attachNiche(niche);
   autopilot.niche = niche;
