@@ -1,0 +1,198 @@
+{
+  "botName": "FlashBot Arbitrum",
+  "explorer": "https://arbiscan.io",
+  "_note": "Arbitrum One. VERIFY every address on arbiscan.io before trading.",
+  "aavePoolAddressesProvider": "0xa97684ead0e402dc232d5a977953df7ecbab3cdb",
+  "multicall3": "0xca11bde05977b3631167028862be2a173976ca11",
+  "dexes": [
+    {
+      "name": "UniswapV3",
+      "kind": "v3",
+      "factory": "0x1f98431c8ad98523631ae4a59f267346ea31f984",
+      "router": "0x68b3465833fb72a70ecdf485e0e4c7bd8665fc45",
+      "feeTiers": [
+        100,
+        500,
+        3000,
+        10000
+      ]
+    },
+    {
+      "name": "SushiSwapV2",
+      "kind": "v2",
+      "factory": "0xc35dadb65012ec5796536bd9864ed8773abc74c4",
+      "router": "0x1b02da8cb0d097eb8d57a175b88c7d8b47997506",
+      "feeBps": 30
+    },
+    {
+      "name": "UniswapV2",
+      "kind": "v2",
+      "factory": "0xf1d7cc64fb4452f05c498126312ebe29f30fbcf9",
+      "router": "0x4752ba5dbc23f44d87826276bf6fd6b1c372ad24",
+      "feeBps": 30
+    },
+    {
+      "name": "CamelotV2",
+      "kind": "camelot",
+      "factory": "0x6eccab422d763ac031210895c81787e87b43a652",
+      "router": "0xc873fecbd354f5a56e00e710b90ef4201db2448d"
+    }
+  ],
+  "baseTokens": [
+    {
+      "symbol": "USDC",
+      "address": "0xaf88d065e77c8cc2239327c5edb3a432268e5831",
+      "decimals": 6,
+      "loanSizes": [
+        500,
+        2000,
+        10000,
+        50000
+      ]
+    },
+    {
+      "symbol": "WETH",
+      "address": "0x82af49447d8a07e3bd95bd0d56f35241523fbab1",
+      "decimals": 18,
+      "loanSizes": [
+        0.25,
+        1,
+        4,
+        15
+      ]
+    },
+    {
+      "symbol": "USDT",
+      "address": "0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9",
+      "decimals": 6,
+      "loanSizes": [
+        500,
+        2000,
+        10000
+      ]
+    }
+  ],
+  "tradeTokens": [
+    {
+      "symbol": "USDC.e",
+      "address": "0xff970a61a04b1ca14834a43f5de4533ebddb5cc8",
+      "decimals": 6
+    },
+    {
+      "symbol": "WBTC",
+      "address": "0x2f2a2543b76a4166549f7aab2e75bef0aefc5b0f",
+      "decimals": 8
+    },
+    {
+      "symbol": "ARB",
+      "address": "0x912ce59144191c1204e64559fe8253a0e49e6548",
+      "decimals": 18
+    },
+    {
+      "symbol": "LINK",
+      "address": "0xf97f4df75117a78c1a5a0dbb814af92458539fb4",
+      "decimals": 18
+    },
+    {
+      "symbol": "DAI",
+      "address": "0xda10009cbd5d07dd0cecc66161fc93d7c9000da1",
+      "decimals": 18
+    },
+    {
+      "symbol": "GMX",
+      "address": "0xfc5a1a6eb076a2c7ad06ed22c90d7e710e35ad0a",
+      "decimals": 18
+    },
+    {
+      "symbol": "MAGIC",
+      "address": "0x539bde0d7dbd336b79148aa742883198bbf60342",
+      "decimals": 18
+    },
+    {
+      "symbol": "PENDLE",
+      "address": "0x0c880f6761f1af8d9aa9c466984b80dab9a8c9e8",
+      "decimals": 18
+    },
+    {
+      "symbol": "wstETH",
+      "address": "0x5979d7b546e38e414f7e9822514be443a4800529",
+      "decimals": 18
+    },
+    {
+      "symbol": "weETH",
+      "address": "0x35751007a407ca6feffe80b3cb397736d2cf4dbe",
+      "decimals": 18
+    }
+  ],
+  "arb": {
+    "enabled": true,
+    "triangular": true,
+    "minSpreadPct": 0.1,
+    "maxCandidates": 6,
+    "minPoolLiquidityUsd": 25000,
+    "minNetProfitUsd": 1,
+    "minProfitShare": 0.6
+  },
+  "liquidations": {
+    "enabled": true,
+    "lookbackBlocks": 3000000,
+    "logChunkBlocks": 100000,
+    "checkEveryMs": 3000,
+    "minNetProfitUsd": 1,
+    "minProfitShare": 0.6,
+    "watchlistSize": 25
+  },
+  "maxGasPriceGwei": 1,
+  "fallbackRefreshMs": 2000,
+  "pollingMs": 250,
+  "cooldownMs": 5000,
+  "dashboard": {
+    "enabled": true,
+    "host": "127.0.0.1",
+    "port": 8080
+  },
+  "dataDir": "data",
+  "autoAddAaveTokens": true,
+  "autopilot": {
+    "checkEveryMs": 60000,
+    "maxSlippagePct": 2,
+    "payout": {
+      "enabled": true,
+      "address": "",
+      "token": "USDC",
+      "minUsd": 50,
+      "dustUsd": 1
+    },
+    "gasTopUp": {
+      "enabled": true,
+      "minEth": 0.002,
+      "targetEth": 0.006
+    }
+  },
+  "risk": {
+    "maxConsecutiveFailures": 3,
+    "pauseMinutes": 30,
+    "routeFailLimit": 2,
+    "blacklistMinutes": 120,
+    "maxDailyFailedGasUsd": 5,
+    "maxDailyLossUsd": 10
+  },
+  "notifications": {
+    "dailySummaryHour": 21
+  },
+  "watchdog": {
+    "maxStallSec": 90
+  },
+  "network": "Arbitrum",
+  "niche": {
+    "expireBlocks": 40,
+    "minWindowBlocks": 2,
+    "scanEveryBlocks": 8,
+    "maxTxLookups": 40,
+    "minSamples": 10,
+    "targetUsdPerDay": 1,
+    "watchUsdPerDay": 0.2,
+    "minWinnableShare": 0.3,
+    "tradeOnlyTargets": false
+  }
+}

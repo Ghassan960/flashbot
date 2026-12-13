@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlashBot Portal</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --line: #2a313c; --text: #e6edf3; --muted: #8b949e;
+    --green: #3fb950; --red: #f85149; --amber: #d29922; --blue: #58a6ff; --violet: #a371f7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 2; }
+  h1 { font-size: 17px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+  .pill { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid currentColor; }
+  .pill.alert { color: var(--blue); } .pill.trade { color: var(--green); } .pill.paused { color: var(--amber); } .pill.off { color: var(--red); }
+  .meta { color: var(--muted); font-size: 12.5px; display: flex; gap: 14px; flex-wrap: wrap; }
+  .meta b { color: var(--text); font-weight: 600; }
+  .spacer { flex: 1; }
+  button { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 14px; font-weight: 600; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  main { padding: 18px 20px 40px; display: grid; gap: 16px; grid-template-columns: repeat(12, 1fr); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+  .kpis { grid-column: 1 / -1; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .kpi .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
+  .kpi .value { font-size: 24px; font-weight: 650; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .w8 { grid-column: span 8; } .w4 { grid-column: span 4; } .w6 { grid-column: span 6; } .w12 { grid-column: 1 / -1; }
+  @media (max-width: 1000px) { .w8, .w4, .w6 { grid-column: 1 / -1; } }
+  @media (max-width: 600px) { h2 .mut { display: none; } main { padding: 12px; gap: 12px; } header { padding: 12px; } }
+  h2 { font-size: 13px; margin: 0 0 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; font-weight: 600; display: flex; justify-content: space-between; }
+  canvas { width: 100%; display: block; }
+  .tablewrap { overflow-x: auto; max-height: 360px; overflow-y: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th { text-align: left; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); white-space: nowrap; }
+  td { padding: 6px 8px; border-bottom: 1px solid #1f252e; white-space: nowrap; }
+  td.route { white-space: normal; min-width: 260px; }
+  .pos { color: var(--green); } .neg { color: var(--red); } .mut { color: var(--muted); }
+  .tag { font-size: 11px; padding: 1px 7px; border-radius: 6px; background: #21262d; border: 1px solid var(--line); }
+  .tag.traded { color: var(--green); border-color: #2e6b3a; } .tag.failed { color: var(--red); border-color: #7a2d2a; }
+  .tag.alert { color: var(--blue); border-color: #2d4f7a; } .tag.arb { color: var(--violet); } .tag.liq { color: var(--amber); }
+  .hf { display: flex; align-items: center; gap: 8px; }
+  .bar { height: 6px; width: 70px; background: #21262d; border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; }
+  pre { margin: 0; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: #c9d1d9; max-height: 300px; overflow: auto; white-space: pre-wrap; }
+  .empty { color: var(--muted); padding: 14px 4px; text-align: center; }
+  a { color: var(--blue); text-decoration: none; }
+  .nichehelp { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 10px; color: var(--muted); font-size: 12.5px; }
+  .tag.target { color: var(--green); border-color: #2e6b3a; } .tag.watch { color: var(--amber); border-color: #6b4b1a; }
+  .tag.ignore { color: var(--muted); } .tag.collecting { color: var(--blue); border-color: #2d4f7a; }
+  .tag.not-a-target { color: var(--muted); }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+  .legend i { display: inline-block; width: 12px; height: 3px; margin-right: 6px; vertical-align: 3px; }
+  table.kv td:first-child { color: var(--muted); width: 45%; }
+  table.kv td { white-space: normal; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+  .warnbox { background: #3a2a12; border: 1px solid #6b4b1a; color: #f0c674; padding: 8px 12px; border-radius: 8px; grid-column: 1 / -1; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">⚡ FlashBot Portal</h1>
+  <span id="mode" class="pill off">CONNECTING</span>
+  <div class="meta">
+    <span>Chain <b id="chain">-</b></span>
+    <span>Block <b id="block">-</b></span>
+    <span>Wallet <b id="wallet">-</b></span>
+    <span>Gas wallet <b id="eth">-</b></span>
+    <span>Uptime <b id="uptime">-</b></span>
+  </div>
+  <div class="spacer"></div>
+  <button id="sweepBtn">💸 Pay out now</button>
+  <button id="pauseBtn">Pause trading</button>
+  <span id="roPill" class="pill alert" style="display:none">READ-ONLY</span>
+  <a href="/logout" id="logout" class="mut" style="font-size:12.5px">Sign out</a>
+</header>
+
+<main>
+  <div id="warn" class="warnbox" style="display:none"></div>
+  <section class="kpis">
+    <div class="card kpi"><div class="label">Total profit</div><div class="value" id="kProfit">$0.00</div><div class="sub" id="kProfitSub">after gas</div></div>
+    <div class="card kpi"><div class="label">Trades</div><div class="value" id="kTrades">0</div><div class="sub" id="kTradesSub">0 failed</div></div>
+    <div class="card kpi"><div class="label">Profit 24h</div><div class="value" id="k24">$0.00</div><div class="sub">net of failed gas</div></div>
+    <div class="card kpi"><div class="label">Paid out</div><div class="value" id="kPaid">0</div><div class="sub" id="kPaidSub">to payout address</div></div>
+    <div class="card kpi"><div class="label">In contract</div><div class="value" id="kHold">$0.00</div><div class="sub" id="kHoldSub">waiting for payout</div></div>
+    <div class="card kpi"><div class="label">Gas spent</div><div class="value" id="kGas">$0.00</div><div class="sub">all transactions</div></div>
+    <div class="card kpi"><div class="label">Opportunities</div><div class="value" id="kOpps">0</div><div class="sub" id="kCands">0 candidates checked</div></div>
+    <div class="card kpi"><div class="label">Pools tracked</div><div class="value" id="kPools">0</div><div class="sub" id="kTokens">0 tokens</div></div>
+    <div class="card kpi"><div class="label">Aave borrowers</div><div class="value" id="kUsers">0</div><div class="sub" id="kLiq">0 liquidatable now</div></div>
+    <div class="card kpi"><div class="label">Scan time</div><div class="value" id="kScan">-</div><div class="sub" id="kScans">0 scans</div></div>
+  </section>
+
+  <section class="card w8">
+    <h2>Cumulative profit (USD) <span id="profitRange" class="mut"></span></h2>
+    <canvas id="profitChart" height="240"></canvas>
+  </section>
+  <section class="card w4">
+    <h2>Scan speed (ms per block)</h2>
+    <canvas id="latChart" height="240"></canvas>
+  </section>
+
+  <section class="card w12">
+    <h2>Niche finder <span class="mut" id="nicheMeta">where FlashBot can win · ranked by winnable $ per day</span></h2>
+    <div class="nichehelp">
+      <span><span class="tag target">target</span> worth trading</span>
+      <span><span class="tag watch">watch</span> some value, keep measuring</span>
+      <span><span class="tag ignore">ignore</span> crowded or too small</span>
+      <span><span class="tag collecting">collecting</span> not enough data yet</span>
+    </div>
+    <div class="tablewrap" style="max-height:480px"><table><thead><tr>
+      <th>Verdict</th><th>Niche</th><th>Type</th><th>Opps/day</th><th>Value/day</th><th>Winnable/day</th>
+      <th>Taken by bots</th><th>Unclaimed</th><th>Competitors</th><th>Winner fee</th><th>Time to close</th><th>Past liquidations</th>
+    </tr></thead><tbody id="niches"></tbody></table></div>
+  </section>
+  <section class="card w12">
+    <h2>Top niches over time <span class="mut">winnable $ per day</span></h2>
+    <canvas id="nicheChart" height="220"></canvas>
+    <div id="nicheLegend" class="legend"></div>
+  </section>
+
+  <section class="card w8">
+    <h2>Daily profit (last 14 days)</h2>
+    <canvas id="dailyChart" height="220"></canvas>
+  </section>
+  <section class="card w4">
+    <h2>Autopilot &amp; health</h2>
+    <table class="kv"><tbody id="health"></tbody></table>
+  </section>
+
+  <section class="card w6">
+    <h2>Contract holdings <span class="mut">profit not yet paid out</span></h2>
+    <div class="tablewrap"><table><thead><tr><th>Token</th><th>Amount</th><th>Value</th></tr></thead><tbody id="holdings"></tbody></table></div>
+  </section>
+  <section class="card w6">
+    <h2>Payouts &amp; gas top-ups</h2>
+    <div class="tablewrap"><table><thead><tr><th>Time</th><th>Type</th><th>Amount</th><th>Details</th></tr></thead><tbody id="payouts"></tbody></table></div>
+  </section>
+
+  <section class="card w6">
+    <h2>Best routes right now <span class="mut">mid-price, before slippage</span></h2>
+    <div class="tablewrap"><table><thead><tr><th>Route</th><th>Hops</th><th>Spread</th></tr></thead><tbody id="spreads"></tbody></table></div>
+  </section>
+  <section class="card w6">
+    <h2>Liquidation watchlist <span class="mut">lowest health factor</span></h2>
+    <div class="tablewrap"><table><thead><tr><th>Borrower</th><th>Health factor</th><th>Debt</th><th>Collateral</th></tr></thead><tbody id="watch"></tbody></table></div>
+  </section>
+
+  <section class="card w12">
+    <h2>Opportunities <span class="mut">priced after gas</span></h2>
+    <div class="tablewrap"><table><thead><tr><th>Time</th><th>Type</th><th>Route</th><th>Size</th><th>Gross</th><th>Gas</th><th>Net</th><th>Action</th></tr></thead><tbody id="opps"></tbody></table></div>
+  </section>
+
+  <section class="card w12">
+    <h2>Trade history</h2>
+    <div class="tablewrap"><table><thead><tr><th>Time</th><th>Type</th><th>Route</th><th>Size</th><th>Net</th><th>Result</th><th>Tx</th></tr></thead><tbody id="trades"></tbody></table></div>
+  </section>
+
+  <section class="card w12">
+    <h2>Log</h2>
+    <pre id="logs"></pre>
+  </section>
+</main>
+
+<script>
+const qs = location.search;
+const $ = (id) => document.getElementById(id);
+const usd = (n) => (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const cls = (n) => (n > 0 ? 'pos' : n < 0 ? 'neg' : 'mut');
+const time = (t) => new Date(t).toLocaleTimeString();
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const shortA = (a) => a ? a.slice(0, 6) + '…' + a.slice(-4) : '-';
+const dur = (s) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h}h ${m}m` : `${m}m ${s % 60}s`; };
+let explorer = 'https://arbiscan.io';
+let state = null;
+
+function lineChart(canvas, pts, { color, fmt, fill = true, zero = false }) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = canvas.height / (canvas._dpr || 1);
+  canvas._dpr = dpr;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const g = canvas.getContext('2d');
+  g.scale(dpr, dpr);
+  g.clearRect(0, 0, w, h);
+  const padL = 56, padR = 10, padT = 10, padB = 24;
+  g.font = '11px -apple-system, sans-serif';
+  if (pts.length < 2) {
+    g.fillStyle = '#8b949e'; g.textAlign = 'center';
+    g.fillText(pts.length ? 'Waiting for more data…' : 'No data yet', w / 2, h / 2);
+    return;
+  }
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs);
+  let y0 = Math.min(...ys), y1 = Math.max(...ys);
+  if (zero) y0 = Math.min(0, y0);
+  if (y0 === y1) { y0 -= 1; y1 += 1; }
+  const X = (x) => padL + ((x - x0) / (x1 - x0 || 1)) * (w - padL - padR);
+  const Y = (y) => padT + (1 - (y - y0) / (y1 - y0)) * (h - padT - padB);
+  // grid + y labels
+  g.strokeStyle = '#21262d'; g.fillStyle = '#8b949e'; g.textAlign = 'right'; g.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const v = y0 + ((y1 - y0) * i) / 4, yy = Y(v);
+    g.beginPath(); g.moveTo(padL, yy); g.lineTo(w - padR, yy); g.stroke();
+    g.fillText(fmt(v), padL - 6, yy + 4);
+  }
+  // x labels
+  for (let i = 0; i <= 3; i++) {
+    g.textAlign = i === 0 ? 'left' : i === 3 ? 'right' : 'center';
+    const v = x0 + ((x1 - x0) * i) / 3;
+    g.fillText(new Date(v).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), X(v), h - 6);
+  }
+  if (zero && y0 < 0) { g.strokeStyle = '#3d444d'; g.beginPath(); g.moveTo(padL, Y(0)); g.lineTo(w - padR, Y(0)); g.stroke(); }
+  // line
+  g.beginPath();
+  pts.forEach((p, i) => (i ? g.lineTo(X(p.x), Y(p.y)) : g.moveTo(X(p.x), Y(p.y))));
+  g.strokeStyle = color; g.lineWidth = 2; g.stroke();
+  if (fill) {
+    g.lineTo(X(pts[pts.length - 1].x), Y(Math.max(y0, 0))); g.lineTo(X(pts[0].x), Y(Math.max(y0, 0))); g.closePath();
+    const grad = g.createLinearGradient(0, padT, 0, h - padB);
+    grad.addColorStop(0, color + '55'); grad.addColorStop(1, color + '00');
+    g.fillStyle = grad; g.fill();
+  }
+}
+
+function barChart(canvas, bars) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = canvas.height / (canvas._dpr || 1);
+  canvas._dpr = dpr; canvas.width = w * dpr; canvas.height = h * dpr;
+  const g = canvas.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, w, h);
+  const padL = 56, padR = 8, padT = 10, padB = 24;
+  g.font = '11px -apple-system, sans-serif';
+  let lo = Math.min(0, ...bars.map((b) => b.y)), hi = Math.max(0, ...bars.map((b) => b.y));
+  if (lo === hi) hi = 1;
+  const Y = (v) => padT + (1 - (v - lo) / (hi - lo)) * (h - padT - padB);
+  g.strokeStyle = '#21262d'; g.fillStyle = '#8b949e'; g.textAlign = 'right';
+  for (let i = 0; i <= 4; i++) {
+    const v = lo + ((hi - lo) * i) / 4; const yy = Y(v);
+    g.beginPath(); g.moveTo(padL, yy); g.lineTo(w - padR, yy); g.stroke();
+    g.fillText('$' + v.toFixed(Math.abs(hi - lo) < 10 ? 2 : 0), padL - 6, yy + 4);
+  }
+  const bw = (w - padL - padR) / bars.length;
+  bars.forEach((b, i) => {
+    const x = padL + i * bw + bw * 0.15, y0 = Y(0), y1 = Y(b.y);
+    g.fillStyle = b.y >= 0 ? '#3fb950' : '#f85149';
+    g.fillRect(x, Math.min(y0, y1), bw * 0.7, Math.max(1, Math.abs(y1 - y0)));
+    if (i % 2 === bars.length % 2 || bars.length < 8) {
+      g.fillStyle = '#8b949e'; g.textAlign = 'center';
+      g.fillText(b.label, x + bw * 0.35, h - 6);
+    }
+  });
+}
+
+const SERIES = ['#58a6ff', '#3fb950', '#d29922', '#a371f7', '#f85149'];
+function multiLine(canvas, days, series) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = canvas.height / (canvas._dpr || 1);
+  canvas._dpr = dpr; canvas.width = w * dpr; canvas.height = h * dpr;
+  const g = canvas.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, w, h);
+  g.font = '11px -apple-system, sans-serif';
+  if (!series.length) { g.fillStyle = '#8b949e'; g.textAlign = 'center'; g.fillText('No winnable niches yet. Keep the bot running in alert mode.', w / 2, h / 2); return; }
+  const padL = 56, padR = 10, padT = 10, padB = 24;
+  const hi = Math.max(0.01, ...series.flatMap((s) => s.values));
+  const X = (i) => padL + (i / Math.max(1, days.length - 1)) * (w - padL - padR);
+  const Y = (v) => padT + (1 - v / hi) * (h - padT - padB);
+  g.strokeStyle = '#21262d'; g.fillStyle = '#8b949e'; g.textAlign = 'right';
+  for (let i = 0; i <= 4; i++) { const v = (hi * i) / 4; g.beginPath(); g.moveTo(padL, Y(v)); g.lineTo(w - padR, Y(v)); g.stroke(); g.fillText('$' + v.toFixed(hi < 10 ? 2 : 0), padL - 6, Y(v) + 4); }
+  days.forEach((d, i) => { if (i % 3 === 0 || i === days.length - 1) { g.textAlign = i === 0 ? 'left' : i === days.length - 1 ? 'right' : 'center'; g.fillText(new Date(d).toLocaleDateString([], { day: 'numeric', month: 'short' }), X(i), h - 6); } });
+  series.forEach((s, k) => {
+    g.strokeStyle = SERIES[k % SERIES.length]; g.lineWidth = 2; g.beginPath();
+    s.values.forEach((v, i) => (i ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v)))); g.stroke();
+    g.fillStyle = SERIES[k % SERIES.length]; s.values.forEach((v, i) => { if (v > 0) { g.beginPath(); g.arc(X(i), Y(v), 2.5, 0, 7); g.fill(); } });
+  });
+}
+
+function render(s) {
+  state = s;
+  const st = s.status;
+  const m = $('mode');
+  if (st.paused) { m.className = 'pill paused'; m.textContent = 'PAUSED'; }
+  else if (st.mode === 'trade') { m.className = 'pill trade'; m.textContent = 'TRADE MODE'; }
+  else { m.className = 'pill alert'; m.textContent = 'ALERT ONLY'; }
+  $('pauseBtn').textContent = st.paused ? 'Resume trading' : 'Pause trading';
+  const ro = s.viewer?.role === 'viewer';
+  $('roPill').style.display = ro ? '' : 'none';
+  $('pauseBtn').style.display = st.mode === 'trade' && !ro ? '' : 'none';
+  if (st.explorer) explorer = st.explorer;
+  $('chain').textContent = st.chainId ?? '-';
+  $('block').textContent = st.block?.toLocaleString() ?? '-';
+  $('wallet').textContent = shortA(st.wallet);
+  $('eth').textContent = st.ethBalance != null ? Number(st.ethBalance).toFixed(4) + ' ETH' : '-';
+  $('uptime').textContent = dur(st.uptimeSec || 0);
+
+  const k = s.stats;
+  $('kProfit').textContent = usd(k.profitUsd || 0);
+  $('kProfit').className = 'value ' + cls(k.profitUsd || 0);
+  $('kTrades').textContent = k.trades || 0;
+  $('kTradesSub').textContent = `${k.failed || 0} failed`;
+  $('kGas').textContent = usd(k.gasUsd || 0);
+  const r = s.risk || {}, ap = s.autopilot || {};
+  $('k24').textContent = usd(r.net24h || 0); $('k24').className = 'value ' + cls(r.net24h || 0);
+  $('kPaid').textContent = (k.paidOut || 0).toLocaleString(undefined, { maximumFractionDigits: 2 }) + ' ' + (ap.payoutToken || '');
+  $('kPaidSub').textContent = ap.payoutAddress ? 'to ' + shortA(ap.payoutAddress) : 'payout address not set';
+  $('kHold').textContent = usd(st.holdingsUsd || 0);
+  $('kHoldSub').textContent = ap.payoutEnabled ? `auto payout at ${usd(ap.payoutMinUsd || 0)}` : 'auto payout off';
+  if (st.name) { $('title').textContent = '⚡ ' + st.name; document.title = st.name; }
+  $('sweepBtn').style.display = st.mode === 'trade' && ap.payoutAddress && !ro ? '' : 'none';
+
+  const warns = [];
+  if (st.lowGas) warns.push(`⛽ Gas wallet is low (${Number(st.ethBalance).toFixed(5)} ETH). Auto top-up uses profit when available. Otherwise send ETH to ${st.wallet}.`);
+  if (r.breaker === 'paused') warns.push(`🛑 Circuit breaker: ${r.breakerReason}. Resumes ${new Date(r.resumesAt).toLocaleTimeString()}.`);
+  if (st.mode === 'trade' && !ap.payoutAddress) warns.push('💸 No PAYOUT_ADDRESS set. Profit stays in the contract until you set one or run npm run withdraw.');
+  $('warn').style.display = warns.length ? '' : 'none';
+  $('warn').innerHTML = warns.map(esc).join('<br>');
+
+  const dot = (ok) => `<span class="dot" style="background:${ok ? 'var(--green)' : 'var(--red)'}"></span>`;
+  const rows = [
+    ['Payout', ap.payoutEnabled ? `${dot(true)}${esc(ap.payoutToken)} → ${shortA(ap.payoutAddress)} at ≥ ${usd(ap.payoutMinUsd)}` : `${dot(false)}off`],
+    ['Gas top-up', ap.gasTopUpEnabled ? `${dot(!st.lowGas)}keep ≥ ${ap.gasMinEth} ETH (refill to ${ap.gasTargetEth})` : 'off'],
+    ['Circuit breaker', `${dot(r.breaker !== 'paused')}${r.breaker === 'paused' ? 'PAUSED' : 'OK'} · ${r.consecutiveFails || 0} fails in a row`],
+    ['Blacklisted routes', r.blacklisted || 0],
+    ['Failed gas 24h', usd(r.failedGas24h || 0)],
+    ['Connection', `${dot((st.lastScanAgeSec || 0) < 30)}${esc(st.rpc)} · last scan ${st.lastScanAgeSec ?? 0}s ago`],
+    ['Telegram alerts', `${dot(st.telegram)}${st.telegram ? 'on' : 'off'}`],
+  ];
+  $('health').innerHTML = rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('');
+
+  const nc = s.nicheConfig || {};
+  $('nicheMeta').textContent = `ranked by winnable $ per day · ${nc.open ?? 0} opportunities being tracked · verdicts after ${nc.minSamples ?? 10} samples${nc.tradeOnlyTargets ? ' · FOCUS MODE: trading targets only' : ''}`;
+  const pct = (x) => (x * 100).toFixed(0) + '%';
+  const nn = s.niches || [];
+  $('niches').innerHTML = nn.length ? nn.map((n) => {
+    const o = n.outcomes, closed = n.samples || 0;
+    const comp = n.competitors ? `${n.competitors}${n.topWinner ? ` · top ${shortA(n.topWinner)} ${pct(n.topShare)}` : ''}` : '0';
+    const hist = n.history && n.history.count ? `${n.history.count} · ${usd(n.history.value)}` : '-';
+    return `<tr><td><span class="tag ${n.verdict}">${n.verdict}</span></td><td class="route">${esc(n.label)}</td><td>${esc(n.strategy)}</td>
+      <td>${n.oppsPerDay.toFixed(1)}</td><td>${usd(n.valuePerDay)}</td><td class="${n.winnablePerDay > 0 ? 'pos' : 'mut'}"><b>${usd(n.winnablePerDay)}</b></td>
+      <td>${closed ? pct(n.takenShare) : '-'}</td><td>${closed ? pct(o.unclaimed / closed) : '-'}</td><td>${comp}</td>
+      <td>${n.medianFeeGwei != null ? n.medianFeeGwei.toFixed(3) + ' gwei' : '-'}</td><td>${n.medianWindow != null ? n.medianWindow + ' blocks' : '-'}</td><td>${hist}</td></tr>`;
+  }).join('') : '<tr><td colspan="12" class="empty">Collecting data. Niches appear as the bot sees opportunities, competing bots and liquidations.</td></tr>';
+  const ns = s.nicheSeries || { days: [], series: [] };
+  multiLine($('nicheChart'), ns.days, ns.series);
+  $('nicheLegend').innerHTML = ns.series.map((x, k) => `<span><i style="background:${SERIES[k % SERIES.length]}"></i>${esc(x.label)}</span>`).join('');
+
+  barChart($('dailyChart'), (s.daily || []).map((d) => ({ y: d.net, label: new Date(d.day).toLocaleDateString([], { day: 'numeric', month: 'short' }) })));
+
+  $('holdings').innerHTML = (s.holdings || []).length ? s.holdings.map((h) =>
+    `<tr><td>${esc(h.symbol)}</td><td>${h.amount.toLocaleString(undefined, { maximumFractionDigits: 6 })}</td><td>${usd(h.usd)}</td></tr>`).join('')
+    : '<tr><td colspan="3" class="empty">Contract is empty</td></tr>';
+
+  const pays = [...(s.payouts || []).map((p) => ({ ...p, kind: 'payout' })), ...(s.gasTopups || []).map((g) => ({ ...g, kind: 'gas' }))]
+    .sort((a, b) => b.t - a.t).slice(0, 50);
+  $('payouts').innerHTML = pays.length ? pays.map((p) => p.kind === 'payout'
+    ? `<tr><td>${new Date(p.t).toLocaleString()}</td><td><span class="tag traded">payout</span></td><td class="pos">${p.amount.toFixed(2)} ${esc(p.token)}</td><td class="route">${esc(p.from)} → ${shortA(p.to)} (${esc(p.reason)})</td></tr>`
+    : `<tr><td>${new Date(p.t).toLocaleString()}</td><td><span class="tag liq">gas</span></td><td>+${p.eth.toFixed(5)} ETH</td><td>from ${p.amount.toPrecision(4)} ${esc(p.token)} · <a href="${explorer}/tx/${p.tx}" target="_blank" rel="noopener">tx</a></td></tr>`).join('')
+    : '<tr><td colspan="4" class="empty">No payouts yet</td></tr>';
+  $('kOpps').textContent = (k.opportunities || 0).toLocaleString();
+  $('kCands').textContent = `${(k.candidates || 0).toLocaleString()} candidates checked`;
+  $('kPools').textContent = st.pools || 0;
+  $('kTokens').textContent = `${st.tokens || 0} tokens · ${st.rpc}`;
+  $('kUsers').textContent = (st.users || 0).toLocaleString();
+  $('kLiq').textContent = `${k.liquidatable || 0} liquidatable now`;
+  $('kScan').textContent = st.lastScanMs != null ? st.lastScanMs + ' ms' : '-';
+  $('kScans').textContent = `${(k.scans || 0).toLocaleString()} scans`;
+
+  const ps = s.profitSeries.map((p) => ({ x: p.t, y: p.cum }));
+  if (ps.length && ps[0].y !== 0) ps.unshift({ x: Math.min(st.startedAt, ps[0].x - 1000), y: 0 });
+  lineChart($('profitChart'), ps, { color: '#3fb950', fmt: (v) => '$' + v.toFixed(v < 10 ? 2 : 0), zero: true });
+  lineChart($('latChart'), s.latency.map((p) => ({ x: p.t, y: p.ms })), { color: '#58a6ff', fmt: (v) => Math.round(v) + '', fill: false });
+
+  $('spreads').innerHTML = s.spreads.length ? s.spreads.map((r) =>
+    `<tr><td class="route">${esc(r.route)}</td><td>${r.hops}</td><td class="${cls(r.spreadPct)}">${r.spreadPct.toFixed(3)}%</td></tr>`).join('')
+    : '<tr><td colspan="3" class="empty">Waiting for first scan…</td></tr>';
+
+  $('watch').innerHTML = s.watchlist.length ? s.watchlist.map((w) => {
+    const pct = Math.max(0, Math.min(1, (w.hf - 0.9) / 0.6));
+    const col = w.hf < 1 ? 'var(--red)' : w.hf < 1.05 ? 'var(--amber)' : 'var(--green)';
+    return `<tr><td>${shortA(w.user)}</td><td><div class="hf"><span style="color:${col};font-weight:600">${w.hf.toFixed(3)}</span><div class="bar"><i style="width:${pct * 100}%;background:${col}"></i></div></div></td><td>${usd(w.debtUsd)}</td><td>${usd(w.collUsd)}</td></tr>`;
+  }).join('') : '<tr><td colspan="4" class="empty">No borrowers loaded yet</td></tr>';
+
+  $('opps').innerHTML = s.opportunities.length ? s.opportunities.map((o) =>
+    `<tr><td>${time(o.t)}</td><td><span class="tag ${o.type}">${o.type}</span></td><td class="route">${esc(o.route)}</td><td>${esc(o.size)}</td>
+     <td>${usd(o.grossUsd)}</td><td class="mut">${usd(o.gasUsd)}</td><td class="${cls(o.netUsd)}">${usd(o.netUsd)}</td><td><span class="tag ${o.action}">${o.action}</span></td></tr>`).join('')
+    : '<tr><td colspan="8" class="empty">No opportunities yet. This is normal: profitable gaps are rare.</td></tr>';
+
+  $('trades').innerHTML = s.trades.length ? s.trades.map((t) =>
+    `<tr><td>${new Date(t.t).toLocaleString()}</td><td><span class="tag ${t.type}">${t.type}</span></td><td class="route">${esc(t.route)}</td><td>${esc(t.size)}</td>
+     <td class="${cls(t.netUsd)}">${usd(t.netUsd)}</td><td><span class="tag ${t.action}">${t.action}</span></td>
+     <td>${t.tx ? `<a href="${explorer}/tx/${t.tx}" target="_blank" rel="noopener">${t.tx.slice(0, 10)}…</a>` : '-'}</td></tr>`).join('')
+    : '<tr><td colspan="7" class="empty">No trades yet</td></tr>';
+
+  $('logs').textContent = s.logs.join('\n');
+}
+
+$('sweepBtn').onclick = async () => {
+  if (!confirmSweep()) return;
+  $('sweepBtn').textContent = 'Paying out…'; $('sweepBtn').disabled = true;
+  try {
+    const r = await (await fetch('/api/sweep' + qs, { method: 'POST' })).json();
+    $('sweepBtn').textContent = r.ok ? `Sent ${Number(r.amount || 0).toFixed(2)} ${r.token || ''}` : (r.error || 'Failed');
+  } catch { $('sweepBtn').textContent = 'Failed'; }
+  setTimeout(() => { $('sweepBtn').textContent = '💸 Pay out now'; $('sweepBtn').disabled = false; }, 4000);
+};
+let sweepArmed = 0;
+function confirmSweep() {
+  // two taps within 3 s (no browser pop-ups)
+  if (Date.now() - sweepArmed < 3000) return true;
+  sweepArmed = Date.now(); $('sweepBtn').textContent = 'Tap again to confirm';
+  setTimeout(() => { if ($('sweepBtn').textContent === 'Tap again to confirm') $('sweepBtn').textContent = '💸 Pay out now'; }, 3000);
+  return false;
+}
+
+$('pauseBtn').onclick = async () => {
+  if (!state) return;
+  await fetch((state.status.paused ? '/api/resume' : '/api/pause') + qs, { method: 'POST' });
+};
+
+function connect() {
+  const es = new EventSource('/api/events' + qs);
+  es.onmessage = (e) => render(JSON.parse(e.data));
+  es.onerror = async () => {
+    try { const r = await fetch('/api/state' + qs); if (r.status === 401) { location.href = '/login'; return; } } catch {}
+    $('mode').className = 'pill off'; $('mode').textContent = 'DISCONNECTED';
+    es.close(); setTimeout(connect, 3000);
+  };
+}
+connect();
+window.addEventListener('resize', () => state && render(state));
+</script>
+</body>
+</html>

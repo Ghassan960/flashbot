@@ -1,0 +1,34 @@
+{
+  "name": "flashbot-railway",
+  "version": "1.0.0",
+  "description": "Flash loan arbitrage + Aave liquidations + autopilot + niche finder + live portal",
+  "scripts": {
+    "deploy": "node deploy.js",
+    "scan": "node bot.js",
+    "trade": "node bot.js --trade",
+    "autopilot": "pm2 start ecosystem.config.js && pm2 save",
+    "stop": "pm2 stop all",
+    "logs": "pm2 logs",
+    "status": "pm2 status",
+    "withdraw": "node withdraw.js",
+    "test-local": "node test/local-test.js",
+    "start": "node bot.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "ethers": "^6.17.0",
+    "solc": "^0.8.20"
+  },
+  "devDependencies": {
+    "ganache": "^7.9.2"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "optionalDependencies": {
+    "pm2": "^7.1.2"
+  }
+}
